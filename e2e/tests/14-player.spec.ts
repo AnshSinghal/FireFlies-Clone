@@ -153,6 +153,47 @@ test.describe('player', () => {
     await page.keyboard.press('Escape')
   })
 
+  test('T19-E2 · `?` opens the shortcuts list, and not while typing', async ({ page }) => {
+    /*
+     * `?` is the ONLY way to open `ShortcutsModal` — nothing else calls
+     * `onShowHelp`, there is no menu item and no button. So an untested
+     * shortcut meant an entire user-facing modal that no test could reach:
+     * the whole of `shortcuts-modal.tsx` and the `SHORTCUTS` table it renders
+     * were unexercised.
+     *
+     * The list is asserted by COUNT against that table rather than by quoting
+     * a row, so adding a shortcut without documenting it here fails. Quoting
+     * one row would pass forever while the other seven rotted.
+     */
+    await openPlayer(page)
+
+    await page.keyboard.press('?')
+    const modal = page.getByTestId('shortcuts-modal')
+    await expect(modal).toBeVisible()
+    await expect(modal.getByText('Play or pause')).toBeVisible()
+    // Every entry in SHORTCUTS renders one row.
+    await expect(modal.locator('dl > div')).toHaveCount(8)
+
+    await page.keyboard.press('Escape')
+    await expect(modal).toBeHidden()
+
+    // The same guard T19-E proves for Space: typing a `?` into a field is
+    // typing, not a shortcut.
+    await page.getByTestId('notepad-title').click()
+    const input = page.getByTestId('notepad-title-input')
+    await expect(input).toBeFocused()
+
+    const before = await input.inputValue()
+    await page.keyboard.press('End')
+    await page.keyboard.press('?')
+
+    await expect(input).toHaveValue(`${before}?`)
+    await expect(page.getByTestId('shortcuts-modal')).toBeHidden()
+
+    // Restore the title — read-only tests share one database.
+    await page.keyboard.press('Escape')
+  })
+
   test('T19-F · three right-arrows move forward fifteen seconds', async ({ page }) => {
     await openPlayer(page)
     await page.locator('body').click({ position: { x: 5, y: 300 } })
